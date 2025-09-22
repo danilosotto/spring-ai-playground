@@ -4,4 +4,4 @@ pluginManagement {
 		gradlePluginPortal()
 	}
 }
-rootProject.name = 'spring-ai-demo'
+rootProject.name = 'spring-ai-playground'

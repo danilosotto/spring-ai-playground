@@ -1,4 +1,4 @@
-package spring.ai.example.spring_ai_demo.config;
+package spring.ai.example.spring_ai_playground.config;
 
 import org.springframework.context.annotation.Configuration;
 import org.springframework.web.servlet.config.annotation.CorsRegistry;

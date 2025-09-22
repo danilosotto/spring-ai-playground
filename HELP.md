@@ -1,7 +1,7 @@
 # Read Me First
 The following was discovered as part of building this project:
 
-* The original package name 'spring.ai.example.spring-ai-demo' is invalid and this project uses 'spring.ai.example.spring_ai_demo' instead.
+* The original package name 'spring.ai.example.spring-ai-playground' is invalid and this project uses 'spring.ai.example.spring_ai_playground' instead.
 
 # Getting Started
 

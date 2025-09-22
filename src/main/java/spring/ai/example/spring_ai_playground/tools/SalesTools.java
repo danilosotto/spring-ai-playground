@@ -1,10 +1,10 @@
-package spring.ai.example.spring_ai_demo.tools;
+package spring.ai.example.spring_ai_playground.tools;
 
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.ai.tool.annotation.Tool;
 import org.springframework.ai.tool.annotation.ToolParam;
 import org.springframework.stereotype.Component;
-import spring.ai.example.spring_ai_demo.model.Sentiment;
+import spring.ai.example.spring_ai_playground.model.Sentiment;
 
 import java.util.List;
 import java.util.Map;

@@ -1,4 +1,4 @@
-package spring.ai.example.spring_ai_demo.controller;
+package spring.ai.example.spring_ai_playground.controller;
 
 import org.springframework.ai.chat.client.ChatClient;
 import org.springframework.ai.chat.memory.ChatMemory;
@@ -18,7 +18,7 @@ import org.springframework.util.StringUtils;
 import org.springframework.web.bind.annotation.*;
 import org.springframework.web.multipart.MultipartFile;
 import org.springframework.web.server.ResponseStatusException;
-import spring.ai.example.spring_ai_demo.tools.SalesTools;
+import spring.ai.example.spring_ai_playground.tools.SalesTools;
 
 import java.io.IOException;
 import java.util.List;
