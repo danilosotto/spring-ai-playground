@@ -1,0 +1,259 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+    <meta charset="UTF-8"/>
+    <title>Chat estilo WhatsApp</title>
+    <style>
+        body {
+            font-family: Helvetica, Arial, sans-serif;
+            background-color: #e5ddd5;
+            display: flex;
+            flex-direction: column;
+            height: 100vh;
+            margin: 0;
+        }
+        #header {
+            display: flex;
+            align-items: center;
+            background-color: #075e54;
+            color: white;
+            padding: 10px;
+        }
+        #header img {
+            border-radius: 50%;
+            width: 40px;
+            height: 40px;
+            margin-right: 10px;
+        }
+        #header span {
+            font-weight: bold;
+        }
+        #chat {
+            flex: 1;
+            padding: 20px;
+            overflow-y: auto;
+            display: flex;
+            flex-direction: column;
+            background-image: url('https://web.whatsapp.com/img/bg-chat-tile_6e25614c2b1e8d21f45758c66fc2fcd7.png');
+        }
+        .message {
+            padding: 10px 15px;
+            border-radius: 7.5px;
+            margin: 5px 0;
+            max-width: 60%;
+            position: relative;
+            word-wrap: break-word;
+        }
+        .message.incoming {
+            background-color: #fff;
+            align-self: flex-start;
+        }
+        .message.outgoing {
+            background-color: #dcf8c6;
+            align-self: flex-end;
+        }
+        #input-area {
+            display: flex;
+            padding: 10px;
+            background: #f0f0f0;
+        }
+        #message {
+            flex: 1;
+            padding: 10px;
+            font-size: 16px;
+            border: none;
+            border-radius: 20px;
+            outline: none;
+        }
+
+        #send, #record {
+            background: #128c7e;
+            color: #fff;
+            border: none;
+            border-radius: 50%;
+            width: 40px;
+            height: 40px;
+            margin-left: 10px;
+            cursor: pointer;
+        }
+    </style>
+    <script src="https://cdn.jsdelivr.net/npm/stompjs@2.3.3/lib/stomp.min.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/sockjs-client@1/dist/sockjs.min.js"></script>
+</head>
+<body>
+<div id="header">
+    <img alt="Avatar"
+         src="https://upload.wikimedia.org/wikipedia/commons/thumb/6/6b/WhatsApp.svg/1024px-WhatsApp.svg.png"/>
+    <span>Contato</span>
+</div>
+<div id="chat"></div>
+<div id="input-area">
+    <input id="message" placeholder="Digite sua mensagem..." type="text"/>
+    <button id="send">➤</button>
+    <button id="record">🎤</button>
+</div>
+<script>
+    // ========= Config =========
+    const uuid = crypto.randomUUID();
+    const API_BASE = 'http://localhost:8080'; // ajuste conforme seu backend
+
+    // ========= Elementos =========
+    const chatEl = document.getElementById('chat');
+    const sendBtn = document.getElementById('send');
+    const recordBtn = document.getElementById('record');
+    const msgInput = document.getElementById('message');
+
+    // ========= Helpers UI =========
+    function appendIncoming(text) {
+      const div = document.createElement('div');
+      div.className = 'message incoming';
+      div.textContent = text;
+      chatEl.appendChild(div);
+      chatEl.scrollTop = chatEl.scrollHeight;
+    }
+
+    function appendIncomingAudio(src) {
+      const div = document.createElement('div');
+      div.className = 'message incoming';
+      const audio = document.createElement('audio');
+      audio.controls = true;
+      audio.src = src;
+      div.appendChild(audio);
+      chatEl.appendChild(div);
+      chatEl.scrollTop = chatEl.scrollHeight;
+    }
+
+    function appendOutgoing(text) {
+      const div = document.createElement('div');
+      div.className = 'message outgoing';
+      div.textContent = 'Você: ' + text;
+      chatEl.appendChild(div);
+      chatEl.scrollTop = chatEl.scrollHeight;
+    }
+
+    function appendOutgoingAudio(blob) {
+      const div = document.createElement('div');
+      div.className = 'message outgoing';
+      const audio = document.createElement('audio');
+      audio.controls = true;
+      audio.src = URL.createObjectURL(blob);
+      div.appendChild(audio);
+      chatEl.appendChild(div);
+      chatEl.scrollTop = chatEl.scrollHeight;
+    }
+
+    // ========= Envio de TEXTO =========
+    async function sendMessage() {
+      const content = msgInput.value.trim();
+      if (!content) return;
+
+      // pinta msg do usuário
+      appendOutgoing(content);
+
+      // monta multipart
+      const fd = new FormData();
+      fd.append('message', content);
+
+      try {
+        const resp = await fetch(`${API_BASE}/chats/${uuid}/messages`, {
+          method: 'POST',
+          body: fd
+        });
+
+        const raw = await resp.text();
+        let data;
+        try { data = JSON.parse(raw); } catch { data = { reply: raw }; }
+
+        if (!resp.ok) {
+          appendIncoming(`Erro ${resp.status}: ${data?.error || raw || resp.statusText}`);
+          return;
+        }
+
+        if (data.reply) appendIncoming('PagAI: ' + data.reply);
+        if (data.transcription) appendIncoming('📝 Transcrição: ' + data.transcription);
+
+      } catch (e) {
+        appendIncoming('Falha ao enviar: ' + e.message);
+      } finally {
+        msgInput.value = '';
+      }
+    }
+
+    sendBtn.addEventListener('click', sendMessage);
+    msgInput.addEventListener('keydown', e => { if (e.key === 'Enter') sendMessage(); });
+
+    // ========= Gravação e envio de ÁUDIO =========
+    let mediaRecorder;
+    let chunks = [];
+
+    document.getElementById('record').addEventListener('click', toggleRecording);
+
+    function toggleRecording() {
+      if (mediaRecorder && mediaRecorder.state === 'recording') {
+        mediaRecorder.stop();
+        return;
+      }
+      navigator.mediaDevices.getUserMedia({ audio: true }).then(stream => {
+        // mantém seu mime original
+        const mime = 'audio/ogg; codecs=opus';
+        mediaRecorder = new MediaRecorder(stream, { mimeType: mime });
+        chunks = [];
+
+        mediaRecorder.ondataavailable = e => { if (e.data.size > 0) chunks.push(e.data); };
+
+        mediaRecorder.onstop = async () => {
+          // junta blob, mostra na UI
+          const blob = new Blob(chunks, { type: mime });
+          chunks = [];
+          appendOutgoingAudio(blob);
+
+          // monta multipart com 'audio'
+          const fd = new FormData();
+          const file = new File([blob], 'gravacao.ogg', { type: blob.type || 'audio/ogg' });
+          fd.append('audio', file);
+
+          try {
+            const resp = await fetch(`${API_BASE}/chats/${uuid}/messages`, {
+              method: 'POST',
+              body: fd
+            });
+
+            const raw = await resp.text();
+            let data;
+            try { data = JSON.parse(raw); } catch { data = { reply: raw }; }
+
+            if (!resp.ok) {
+              appendIncoming(`Erro ${resp.status}: ${data?.error || raw || resp.statusText}`);
+              return;
+            }
+
+            if (data.reply) appendIncoming('PagAI: ' + data.reply);
+            if (data.transcription) appendIncoming('📝 Transcrição: ' + data.transcription);
+
+          } catch (e) {
+            appendIncoming('Falha ao enviar áudio: ' + e.message);
+          } finally {
+            // encerra tracks do microfone
+            stream.getTracks().forEach(t => t.stop());
+          }
+        };
+
+        mediaRecorder.start();
+        // alterna ícone/label simples
+        recordBtn.textContent = '■';
+        mediaRecorder.addEventListener('stop', () => { recordBtn.textContent = '🎤'; });
+      }).catch(err => {
+        appendIncoming('Microfone não disponível: ' + err.message);
+      });
+    }
+
+    // ========= Mensagem inicial =========
+    appendIncoming('Pronto! Envie texto pelo campo abaixo ou grave áudio no 🎤.');
+
+    // ========= Observações =========
+    // - Se a página não estiver servida do mesmo host/porta da API, habilite CORS no backend.
+    // - Não definimos manualmente Content-Type; o browser trata o boundary do multipart.
+
+</script>
+</body>
+</html>
